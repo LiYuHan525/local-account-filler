@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>本地账号填充器</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="popup-shell">
+    <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+    <header class="page-header">
+      <div class="header-copy">
+        <p id="page-domain" class="eyebrow">本地账号填充器</p>
+        <h1 id="page-title">正在读取当前页面…</h1>
+      </div>
+      <div class="header-actions">
+        <button id="add-account" class="primary" type="button" hidden>添加账号</button>
+        <button id="manage-all" class="secondary icon-button" type="button" aria-label="管理全部账号" title="管理全部账号">
+          <svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.12 2.12-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.04 1.56V20h-3v-.08A1.7 1.7 0 0 0 10.66 18.36a1.7 1.7 0 0 0-1.88.34l-.06.06-2.12-2.12.06-.06A1.7 1.7 0 0 0 7 14.7a1.7 1.7 0 0 0-1.56-1.04H5.3v-3h.14A1.7 1.7 0 0 0 7 9.62a1.7 1.7 0 0 0-.34-1.88L6.6 7.68l2.12-2.12.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 11.7 4.4V4.3h3v.1a1.7 1.7 0 0 0 1.04 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.12 2.12-.06.06A1.7 1.7 0 0 0 19.4 9.62a1.7 1.7 0 0 0 1.56 1.04h.14v3h-.14A1.7 1.7 0 0 0 19.4 15Z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="unsupported" class="empty-state" hidden>
+      <strong>当前页面不支持账号填充</strong>
+      <p>仅支持普通的 HTTP 和 HTTPS 网站。</p>
+      <button id="view-all-accounts" class="primary view-all-button" type="button">去查看全部账号</button>
+    </section>
+
+    <section id="site-section" hidden>
+      <input id="popup-search" class="search-input" type="search" autocomplete="off" placeholder="搜索全部账号的名称或用户名">
+      <div id="account-list" class="account-list"></div>
+      <div id="empty-site" class="empty-state" hidden>
+        <strong id="empty-message">当前网站尚未保存账号</strong>
+      </div>
+    </section>
+
+    <section id="account-form-panel" class="form-panel" hidden>
+      <header class="popup-form-header">
+        <button id="back-form" class="back-button" type="button" aria-label="返回" title="返回">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+        </button>
+        <h2 id="form-title">添加账号</h2>
+      </header>
+      <form id="account-form" class="popup-form-layout">
+        <div class="form-scroll">
+          <label>网站 origin
+          <input id="form-origin" name="origin" type="url" required placeholder="https://example.com">
+          </label>
+          <label>网站名称
+          <input id="form-site-name" name="siteName" type="text" autocomplete="off" placeholder="非必填，默认尝试读取页面标题">
+          </label>
+          <label>网站页面地址
+          <input id="form-site-url" name="siteUrl" type="url" placeholder="非必填，自动去除查询参数">
+          </label>
+          <label>账号名称
+          <input id="form-name" name="name" type="text" autocomplete="off" placeholder="可留空，将显示用户名">
+          </label>
+          <div class="auth-type-field">
+          <span>认证方式</span>
+          <div class="auth-type-toggle" role="group" aria-label="认证方式">
+            <button type="button" data-auth-type="password" aria-pressed="true">账号密码</button>
+            <button type="button" data-auth-type="token" aria-pressed="false">Token</button>
+          </div>
+          <input id="form-auth-type" name="authType" type="hidden" value="password">
+          </div>
+          <label id="username-field">用户名
+          <input id="form-username" name="username" type="text" autocomplete="off" required>
+          </label>
+          <label id="password-field">密码
+          <span class="password-control">
+            <input id="form-password" name="password" type="password" autocomplete="new-password" required>
+            <button id="toggle-password" class="secondary password-toggle" type="button" hidden aria-pressed="false">显示</button>
+          </span>
+          </label>
+          <label id="token-field" hidden>Token
+          <span class="password-control">
+            <input id="form-token" name="token" type="password" autocomplete="off">
+            <button id="toggle-token" class="secondary password-toggle" type="button" hidden aria-pressed="false">显示</button>
+          </span>
+          </label>
+          <button id="read-page" class="secondary read-page-button" type="button">从当前页面读取</button>
+        </div>
+        <footer class="popup-form-footer">
+          <button class="primary" type="submit">保存</button>
+          <button id="cancel-form" class="ghost" type="button">取消</button>
+          <button id="delete-form-account" class="danger" type="button" hidden>删除</button>
+        </footer>
+      </form>
+    </section>
+
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

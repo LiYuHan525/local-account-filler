@@ -1,0 +1,89 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #172033;
+  background: #f4f6fa;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 700px; min-height: 100vh; background: #f4f6fa; }
+button, input, select { font: inherit; }
+button { min-height: 38px; padding: 8px 14px; border: 0; border-radius: 9px; cursor: pointer; font-weight: 700; }
+button:disabled { cursor: wait; opacity: .6; }
+.page-shell { width: min(1050px, calc(100% - 48px)); margin: 0 auto; padding: 38px 0 60px; }
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
+.eyebrow { margin: 0 0 5px; color: #5a6b87; font-size: 13px; font-weight: 750; letter-spacing: .06em; }
+h1 { margin: 0; font-size: 30px; }
+.subtitle { margin: 8px 0 0; color: #66758c; }
+.statistics { display: flex; overflow: hidden; border: 1px solid #dbe2ec; border-radius: 14px; background: #fff; box-shadow: 0 7px 24px rgba(38, 58, 91, .06); }
+.statistics div { display: grid; min-width: 100px; padding: 14px 20px; text-align: center; }
+.statistics div + div { border-left: 1px solid #e3e8f0; }
+.statistics strong { color: #2e62bf; font-size: 25px; }
+.statistics span { color: #6c798c; font-size: 12px; }
+.toolbar { display: grid; grid-template-columns: minmax(250px, 1fr) repeat(4, auto); gap: 9px; margin-bottom: 16px; padding: 14px; border: 1px solid #dbe2ec; border-radius: 14px; background: #fff; }
+input, select { width: 100%; height: 40px; padding: 8px 11px; border: 1px solid #bdc8d8; border-radius: 9px; color: #172033; background: #fff; outline: none; }
+input:focus, select:focus { border-color: #3267c8; box-shadow: 0 0 0 3px rgba(50, 103, 200, .13); }
+.secret-control { position: relative; display: block; }
+.secret-control input { padding-right: 54px; }
+.secret-toggle { position: absolute; top: 4px; right: 4px; min-height: 32px; padding: 4px 8px; font-size: 12px; }
+.primary { color: #fff; background: #3267c8; }
+.primary:hover { background: #2858ad; }
+.secondary { color: #244d96; background: #e7efff; }
+.ghost { color: #445168; background: #edf0f5; }
+.danger { color: #a12b2b; background: #fde8e8; }
+.status { margin-bottom: 16px; padding: 11px 13px; border-radius: 9px; font-size: 14px; }
+.status.info { color: #2457a7; background: #e5eeff; }
+.status.success { color: #17633a; background: #def5e7; }
+.status.error { color: #a12b2b; background: #fde5e5; }
+.account-groups { display: grid; gap: 16px; }
+.site-group { overflow: hidden; border: 1px solid #dbe2ec; border-radius: 14px; background: #fff; box-shadow: 0 5px 20px rgba(38, 58, 91, .04); }
+.site-heading { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #e5e9f0; background: #f9fafc; }
+.site-heading-text { display: flex; min-width: 0; align-items: baseline; gap: 12px; }
+.site-name { margin: 0; color: #253755; font-size: 16px; overflow-wrap: anywhere; }
+.site-origin { margin: 0; color: #3267c8; font-size: 12px; text-decoration: none; overflow-wrap: anywhere; }
+.site-origin:hover { text-decoration: underline; }
+.site-delete { min-height: 30px; padding: 5px 10px; font-size: 12px; }
+.site-spacer { flex: 1; }
+.site-toggle { display: grid; flex: none; width: 30px; min-height: 30px; padding: 0; border: 0; border-radius: 8px; color: #5f708a; background: transparent; font-size: 18px; line-height: 1; place-items: center; transition: transform .16s ease, background .16s ease; }
+.site-toggle:hover { background: #e9eef6; }
+.site-group.is-collapsed .site-heading { border-bottom: 0; }
+.site-group.is-collapsed .site-toggle { transform: rotate(-90deg); }
+.site-accounts { display: grid; }
+.account-row { display: grid; grid-template-columns: minmax(180px, .8fr) minmax(250px, 1.2fr) auto; align-items: center; gap: 16px; padding: 14px 17px; }
+.account-row + .account-row { border-top: 1px solid #edf0f4; }
+.account-name { margin: 0; font-weight: 750; overflow-wrap: anywhere; }
+.account-username { margin: 0; color: #647188; overflow-wrap: anywhere; }
+.row-actions { display: grid; grid-template-columns: 2fr 1fr 1fr; width: 220px; gap: 7px; }
+.row-actions button { min-height: 34px; padding: 6px 11px; }
+.empty-state { padding: 65px 20px; border: 1px dashed #c6cfdd; border-radius: 14px; color: #45536a; text-align: center; background: #fff; }
+.empty-state strong { font-size: 18px; }
+.empty-state p { margin: 8px 0 0; color: #748197; }
+.overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: rgba(20, 29, 44, .45); }
+.form-dialog { width: min(460px, 100%); padding: 23px; border-radius: 15px; background: #fff; box-shadow: 0 20px 60px rgba(12, 22, 39, .28); }
+.form-dialog h2 { margin: 0 0 18px; }
+label { display: grid; gap: 7px; margin-bottom: 13px; color: #46546a; font-size: 14px; font-weight: 700; }
+.auth-type-field { display: grid; gap: 7px; margin-bottom: 13px; color: #46546a; font-size: 14px; font-weight: 700; }
+.auth-type-toggle { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border: 1px solid #bdc8d8; border-radius: 10px; background: #edf0f5; }
+.auth-type-toggle button { min-height: 32px; padding: 5px 12px; color: #5b687d; background: transparent; }
+.auth-type-toggle button.is-active { color: #fff; background: #3267c8; box-shadow: 0 2px 8px rgba(50, 103, 200, .22); }
+.form-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 19px; }
+.form-actions button { min-width: 100px; }
+.confirm-overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: rgba(20, 29, 44, .5); }
+.confirm-dialog { width: min(430px, 100%); padding: 23px; border-radius: 15px; background: #fff; box-shadow: 0 20px 60px rgba(12, 22, 39, .3); }
+.confirm-title { margin: 0 0 10px; font-size: 20px; }
+.confirm-message { margin: 0; color: #536178; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 21px; }
+.confirm-actions button { min-width: 100px; }
+.confirm-danger { color: #fff; background: #bd3434; }
+.confirm-danger:hover { background: #a52b2b; }
+[hidden] { display: none !important; }
+
+@media (max-width: 850px) {
+  body { min-width: 0; }
+  .page-shell { width: min(100% - 24px, 700px); padding-top: 22px; }
+  .hero { align-items: flex-start; }
+  .toolbar { grid-template-columns: 1fr 1fr; }
+  .toolbar #search { grid-column: 1 / -1; }
+  .account-row { grid-template-columns: 1fr; gap: 6px; }
+  .row-actions { margin-top: 6px; }
+}

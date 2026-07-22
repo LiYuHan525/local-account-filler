@@ -1,0 +1,12 @@
+# 本地测试页面快照
+k8s.html
+k8s_files/
+
+# Chrome 安装包和签名私钥
+*.pem
+*.crx
+*.zip
+
+# 系统文件
+.DS_Store
+Thumbs.db

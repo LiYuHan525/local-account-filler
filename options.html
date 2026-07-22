@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>管理全部账号 - 本地账号填充器</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main class="page-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">本地账号填充器</p>
+        <h1>管理全部账号</h1>
+        <p class="subtitle">数据仅保存在本机 Chrome 的扩展存储中。</p>
+      </div>
+      <div class="statistics" aria-label="账号统计">
+        <div><strong id="site-count">0</strong><span>网站</span></div>
+        <div><strong id="account-count">0</strong><span>账号</span></div>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="账号操作">
+      <input id="search" type="search" autocomplete="off" placeholder="搜索网站名称、URL、origin、账号名称或用户名">
+      <button id="add-account" class="primary" type="button">添加账号</button>
+      <button id="import-json" class="secondary" type="button">导入 JSON</button>
+      <button id="export-json" class="secondary" type="button">导出 JSON</button>
+      <button id="clear-all" class="danger" type="button">清空全部</button>
+      <input id="file-input" type="file" accept="application/json,.json" hidden>
+    </section>
+
+    <div id="status" class="status" hidden role="status" aria-live="polite"></div>
+    <section id="account-groups" class="account-groups" aria-label="全部账号"></section>
+    <section id="empty-state" class="empty-state" hidden>
+      <strong id="empty-title">尚未保存任何账号</strong>
+      <p id="empty-description">点击“添加账号”开始使用。</p>
+    </section>
+  </main>
+
+  <div id="form-overlay" class="overlay" hidden>
+    <section class="form-dialog" role="dialog" aria-modal="true" aria-labelledby="form-title">
+      <h2 id="form-title">添加账号</h2>
+      <form id="account-form">
+        <label>网站 origin
+          <input id="form-origin" type="url" required placeholder="https://example.com">
+        </label>
+        <label>网站名称
+          <input id="form-site-name" type="text" autocomplete="off" placeholder="非必填">
+        </label>
+        <label>网站页面地址
+          <input id="form-site-url" type="url" placeholder="非必填，自动去除查询参数">
+        </label>
+        <label>账号名称
+          <input id="form-name" type="text" autocomplete="off" placeholder="可留空，将显示用户名">
+        </label>
+        <div class="auth-type-field">
+          <span>认证方式</span>
+          <div class="auth-type-toggle" role="group" aria-label="认证方式">
+            <button type="button" data-auth-type="password" aria-pressed="true">账号密码</button>
+            <button type="button" data-auth-type="token" aria-pressed="false">Token</button>
+          </div>
+          <input id="form-auth-type" type="hidden" value="password">
+        </div>
+        <label id="username-field">用户名
+          <input id="form-username" type="text" autocomplete="off" required>
+        </label>
+        <label id="password-field">密码
+          <span class="secret-control">
+            <input id="form-password" type="password" autocomplete="new-password" required>
+            <button id="toggle-password" class="secondary secret-toggle" type="button" hidden>显示</button>
+          </span>
+        </label>
+        <label id="token-field" hidden>Token
+          <span class="secret-control">
+            <input id="form-token" type="password" autocomplete="off">
+            <button id="toggle-token" class="secondary secret-toggle" type="button" hidden>显示</button>
+          </span>
+        </label>
+        <div class="form-actions">
+          <button class="primary" type="submit">保存</button>
+          <button id="cancel-form" class="ghost" type="button">取消</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>
