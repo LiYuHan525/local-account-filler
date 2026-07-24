@@ -1,5 +1,5 @@
 (() => {
-  const INSTALL_FLAG = "__localAccountFillerInstalledV1";
+  const INSTALL_FLAG = "__localAccountFillerInstalledV2";
   if (globalThis[INSTALL_FLAG]) {
     return;
   }
@@ -24,6 +24,7 @@
     'input[placeholder*="token" i]',
     'input[aria-label*="token" i]'
   ];
+  let inlineWidgetCleanup = null;
 
   function isHiddenByTree(input) {
     for (let node = input; node && node.nodeType === Node.ELEMENT_NODE; node = node.parentElement) {
@@ -204,6 +205,145 @@
     };
   }
 
+  function removeInlineWidget() {
+    inlineWidgetCleanup?.();
+    inlineWidgetCleanup = null;
+  }
+
+  function accountLabel(account) {
+    return account.name?.trim() || (account.authType === "token" ? "Token" : account.username);
+  }
+
+  function notifyInlineFilled(origin, account) {
+    try {
+      chrome.runtime.sendMessage(
+        { type: "markInlineFilled", origin, identity: account.identity },
+        () => void chrome.runtime.lastError
+      );
+    } catch {
+      // 扩展被重新加载时忽略记录失败，不影响已经完成的填充。
+    }
+  }
+
+  function configureInlineFill(origin, accounts) {
+    removeInlineWidget();
+    const { usernameInput, passwordInput, tokenInput } = findFields();
+    const availableAccounts = accounts.filter((account) => {
+      return account.authType === "token"
+        ? Boolean(tokenInput)
+        : Boolean(usernameInput || passwordInput);
+    });
+    const anchor = passwordInput || tokenInput || usernameInput;
+    if (!anchor || availableAccounts.length === 0) {
+      return { ok: true, shown: false };
+    }
+
+    const host = document.createElement("div");
+    host.setAttribute("data-local-account-filler", "");
+    host.style.position = "fixed";
+    host.style.zIndex = "2147483647";
+    host.style.pointerEvents = "auto";
+    const shadow = host.attachShadow({ mode: "closed" });
+    const style = document.createElement("style");
+    style.textContent = `
+      :host { all: initial; }
+      .wrap { position: relative; font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+      button { box-sizing: border-box; border: 0; font: inherit; cursor: pointer; }
+      .fill {
+        min-width: 54px; height: 30px; padding: 0 10px; border-radius: 8px;
+        color: #fff; background: #3267c8; box-shadow: 0 4px 14px rgba(38, 70, 130, .24);
+        font-size: 12px; font-weight: 700; white-space: nowrap;
+      }
+      .fill:hover { background: #2858ad; }
+      .menu {
+        position: absolute; top: 36px; right: 0; display: grid; width: 220px;
+        overflow: hidden; border: 1px solid #d7deea; border-radius: 10px;
+        background: #fff; box-shadow: 0 12px 30px rgba(25, 39, 62, .2);
+      }
+      .menu[hidden] { display: none; }
+      .account { display: grid; gap: 2px; padding: 9px 11px; color: #1f2d44; background: #fff; text-align: left; }
+      .account + .account { border-top: 1px solid #edf0f4; }
+      .account:hover { background: #eef4ff; }
+      .name { overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+      .username { overflow: hidden; color: #65738a; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    `;
+    const wrap = document.createElement("div");
+    wrap.className = "wrap";
+    const fillButton = document.createElement("button");
+    fillButton.type = "button";
+    fillButton.className = "fill";
+    fillButton.textContent = "填充";
+    const menu = document.createElement("div");
+    menu.className = "menu";
+    menu.hidden = true;
+
+    function fillAccount(account) {
+      const result = fillFields(account);
+      menu.hidden = true;
+      fillButton.textContent = result.ok ? "已填充" : "未找到";
+      if (result.ok) notifyInlineFilled(origin, account);
+      setTimeout(() => {
+        if (host.isConnected) fillButton.textContent = "填充";
+      }, 3000);
+    }
+
+    availableAccounts.forEach((account) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "account";
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = accountLabel(account);
+      const username = document.createElement("span");
+      username.className = "username";
+      username.textContent = account.authType === "token" ? "Token 登录" : account.username;
+      option.append(name, username);
+      option.addEventListener("click", () => fillAccount(account));
+      menu.append(option);
+    });
+
+    fillButton.addEventListener("click", () => {
+      if (availableAccounts.length === 1) {
+        fillAccount(availableAccounts[0]);
+      } else {
+        menu.hidden = !menu.hidden;
+      }
+    });
+    wrap.append(fillButton, menu);
+    shadow.append(style, wrap);
+    document.documentElement.append(host);
+
+    const updatePosition = () => {
+      if (!anchor.isConnected) {
+        removeInlineWidget();
+        return;
+      }
+      const rect = anchor.getBoundingClientRect();
+      const buttonWidth = 60;
+      const gap = 6;
+      const left = rect.right + gap + buttonWidth <= innerWidth
+        ? rect.right + gap
+        : Math.max(4, rect.right - buttonWidth - 4);
+      host.style.left = `${left}px`;
+      host.style.top = `${Math.max(4, rect.top + (rect.height - 30) / 2)}px`;
+      host.hidden = rect.bottom < 0 || rect.top > innerHeight;
+    };
+    const closeMenu = (event) => {
+      if (!event.composedPath().includes(host)) menu.hidden = true;
+    };
+    updatePosition();
+    addEventListener("resize", updatePosition);
+    addEventListener("scroll", updatePosition, true);
+    document.addEventListener("click", closeMenu, true);
+    inlineWidgetCleanup = () => {
+      removeEventListener("resize", updatePosition);
+      removeEventListener("scroll", updatePosition, true);
+      document.removeEventListener("click", closeMenu, true);
+      host.remove();
+    };
+    return { ok: true, shown: true, accountCount: availableAccounts.length };
+  }
+
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     try {
       if (message?.type === "readFields") {
@@ -212,6 +352,10 @@
       }
       if (message?.type === "fillFields") {
         sendResponse(fillFields(message));
+        return;
+      }
+      if (message?.type === "configureInlineFill") {
+        sendResponse(configureInlineFill(message.origin, Array.isArray(message.accounts) ? message.accounts : []));
       }
     } catch {
       sendResponse({ ok: false, message: "页面输入框操作失败" });

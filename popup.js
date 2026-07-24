@@ -83,6 +83,8 @@ function setAuthType(authType) {
   elements.formUsername.required = !isToken;
   elements.formPassword.required = !isToken;
   elements.formToken.required = isToken;
+  elements.togglePassword.hidden = isToken;
+  elements.toggleToken.hidden = !isToken;
   elements.formName.placeholder = isToken ? "可留空，将显示 Token" : "可留空，将显示用户名";
 }
 
@@ -129,8 +131,6 @@ function showForm(account = null, origin = currentOrigin, siteName = currentSite
   elements.formPassword.value = account?.password || "";
   elements.formToken.value = account?.token || "";
   resetPasswordVisibility();
-  elements.togglePassword.hidden = !account || account.authType === "token";
-  elements.toggleToken.hidden = !account || account.authType !== "token";
   elements.deleteFormAccount.hidden = !account;
   elements.shell.classList.add("form-open");
   elements.pageHeader.hidden = true;
@@ -146,7 +146,9 @@ function hideForm() {
   resetPasswordVisibility();
   elements.formToken.type = "password";
   elements.toggleToken.textContent = "显示";
+  elements.toggleToken.setAttribute("aria-pressed", "false");
   elements.togglePassword.hidden = true;
+  elements.toggleToken.hidden = true;
   elements.deleteFormAccount.hidden = true;
   elements.shell.classList.remove("form-open");
   elements.pageHeader.hidden = false;
@@ -257,6 +259,59 @@ async function renderAccounts() {
   results.forEach(({ origin, site: resultSite, account }) => {
     elements.list.append(renderCard(origin, resultSite, account, Boolean(query)));
   });
+  await syncInlineFill(site);
+  return site;
+}
+
+async function syncInlineFill(site) {
+  if (!currentOrigin) return;
+  const accounts = sortAccountsByLastFilled(site?.accounts || []).map((account) => ({
+    authType: account.authType,
+    name: account.name,
+    username: account.username,
+    password: account.password,
+    token: account.token,
+    identity: account.authType === "token" ? `token:${account.token}` : `password:${account.username}`
+  }));
+  try {
+    await callPage({ type: "configureInlineFill", origin: currentOrigin, accounts });
+  } catch {
+    // 页面内按钮是增强功能，不影响弹窗内的账号管理。
+  }
+}
+
+async function autoFillFirstAccount(site) {
+  const unavailableAuthTypes = new Set();
+  for (const account of sortAccountsByLastFilled(site?.accounts || [])) {
+    if (unavailableAuthTypes.has(account.authType)) continue;
+    let response;
+    try {
+      response = await callPage({
+        type: "fillFields",
+        authType: account.authType,
+        username: account.username,
+        password: account.password,
+        token: account.token
+      });
+    } catch {
+      return;
+    }
+    if (!response?.ok) {
+      unavailableAuthTypes.add(account.authType);
+      continue;
+    }
+    try {
+      await markAccountFilled(
+        currentOrigin,
+        account.authType === "token" ? `token:${account.token}` : `password:${account.username}`
+      );
+      await renderAccounts();
+    } catch {
+      // 页面已经填充完成，排序时间回写失败不应把成功状态改成错误。
+    }
+    showToast("已填充", "success");
+    return;
+  }
 }
 
 async function saveForm(event) {
@@ -354,7 +409,8 @@ async function init() {
     elements.unsupported.hidden = Boolean(currentOrigin);
     elements.siteSection.hidden = !currentOrigin;
     if (currentOrigin) {
-      await renderAccounts();
+      const site = await renderAccounts();
+      await autoFillFirstAccount(site);
     }
   } catch (error) {
     elements.title.textContent = "读取页面失败";
@@ -376,6 +432,7 @@ elements.toggleToken.addEventListener("click", () => {
   const willShow = elements.formToken.type === "password";
   elements.formToken.type = willShow ? "text" : "password";
   elements.toggleToken.textContent = willShow ? "隐藏" : "显示";
+  elements.toggleToken.setAttribute("aria-pressed", String(willShow));
 });
 elements.authTypeButtons.forEach((button) => {
   button.addEventListener("click", () => setAuthType(button.dataset.authType));

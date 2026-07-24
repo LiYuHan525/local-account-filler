@@ -87,6 +87,8 @@ function setAuthType(authType) {
   elements.formUsername.required = !isToken;
   elements.formPassword.required = !isToken;
   elements.formToken.required = isToken;
+  elements.togglePassword.hidden = isToken;
+  elements.toggleToken.hidden = !isToken;
   elements.formName.placeholder = isToken ? "可留空，将显示 Token" : "可留空，将显示用户名";
 }
 
@@ -109,8 +111,6 @@ function openForm(origin = "", siteName = "", siteUrl = "", account = null) {
   elements.formPassword.value = account?.password || "";
   elements.formToken.value = account?.token || "";
   resetSecretVisibility();
-  elements.togglePassword.hidden = !account || account.authType === "token";
-  elements.toggleToken.hidden = !account || account.authType !== "token";
   elements.overlay.hidden = false;
   elements.formOrigin.focus();
 }
