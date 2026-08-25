@@ -17,6 +17,13 @@
       <div class="statistics" aria-label="账号统计">
         <div><strong id="site-count">0</strong><span>网站</span></div>
         <div><strong id="account-count">0</strong><span>账号</span></div>
+        <div class="statistics-webdav">
+          <div class="statistics-webdav-actions">
+            <button id="quick-webdav-sync" type="button">同步</button>
+            <button id="open-webdav" type="button">设置</button>
+          </div>
+          <small id="webdav-last-sync-summary">尚未同步</small>
+        </div>
       </div>
     </header>
 
@@ -29,13 +36,68 @@
       <input id="file-input" type="file" accept="application/json,.json" hidden>
     </section>
 
-    <div id="status" class="status" hidden role="status" aria-live="polite"></div>
+    <div id="status" class="toast" hidden role="status" aria-live="polite"></div>
+    <section class="account-group-heading" aria-label="账号分组">
+      <div id="account-group-switcher" class="account-group-switcher" role="group" aria-label="选择分组"></div>
+      <div class="account-group-actions">
+        <button id="add-group" class="secondary" type="button">添加分组</button>
+        <button id="edit-group" class="ghost" type="button">编辑当前分组</button>
+      </div>
+    </section>
     <section id="account-groups" class="account-groups" aria-label="全部账号"></section>
     <section id="empty-state" class="empty-state" hidden>
       <strong id="empty-title">尚未保存任何账号</strong>
       <p id="empty-description">点击“添加账号”开始使用。</p>
     </section>
   </main>
+
+  <div id="webdav-overlay" class="overlay" hidden>
+    <section class="webdav-dialog" role="dialog" aria-modal="true" aria-labelledby="webdav-title">
+      <header class="webdav-dialog-header">
+        <div>
+          <h2 id="webdav-title">WebDAV 加密同步</h2>
+          <small id="webdav-last-sync">尚未同步</small>
+        </div>
+        <button id="close-webdav" class="dialog-close" type="button" aria-label="关闭同步设置">×</button>
+      </header>
+      <div class="webdav-content">
+        <p class="webdav-description">合并同步会保留本地和远程独有账号，内容冲突时由你选择。同步成功后，WebDAV 密码和主密码会加密保存在本机，并在打开此窗口时自动回填。</p>
+        <div class="webdav-fields">
+          <label class="webdav-url">WebDAV 目录或文件地址
+            <input id="webdav-url" type="url" autocomplete="off" placeholder="https://dav.example.com/path">
+          </label>
+          <label>用户名
+            <input id="webdav-username" type="text" autocomplete="off">
+          </label>
+          <label>WebDAV 密码
+            <span class="secret-control">
+              <input id="webdav-password" type="password" autocomplete="new-password">
+              <button class="secondary secret-toggle" type="button" data-toggle-secret="webdav-password">显示</button>
+            </span>
+          </label>
+          <label>保险库主密码
+            <span class="secret-control">
+              <input id="webdav-master-password" type="password" autocomplete="new-password" minlength="8">
+              <button class="secondary secret-toggle" type="button" data-toggle-secret="webdav-master-password">显示</button>
+            </span>
+          </label>
+        </div>
+        <div class="webdav-actions">
+          <button id="webdav-save-config" class="secondary" type="button">保存设置</button>
+          <button id="webdav-merge" class="primary" type="button">合并同步</button>
+        </div>
+        <details class="webdav-advanced">
+          <summary>高级覆盖操作</summary>
+          <p>覆盖操作不会合并数据，请确认数据来源后再使用。</p>
+          <div class="webdav-actions">
+            <button id="webdav-upload" class="danger" type="button">本地覆盖远程</button>
+            <button id="webdav-download" class="danger" type="button">远程覆盖本地</button>
+          </div>
+        </details>
+        <p class="webdav-warning">使用 HTTP 时 WebDAV 凭据可能被窃听，建议仅使用 HTTPS。</p>
+      </div>
+    </section>
+  </div>
 
   <div id="form-overlay" class="overlay" hidden>
     <section class="form-dialog" role="dialog" aria-modal="true" aria-labelledby="form-title">
@@ -52,6 +114,9 @@
         </label>
         <label>账号名称
           <input id="form-name" type="text" autocomplete="off" placeholder="可留空，将显示用户名">
+        </label>
+        <label>分组
+          <select id="form-group"></select>
         </label>
         <div class="auth-type-field">
           <span>认证方式</span>
@@ -79,6 +144,22 @@
         <div class="form-actions">
           <button class="primary" type="submit">保存</button>
           <button id="cancel-form" class="ghost" type="button">取消</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div id="group-form-overlay" class="overlay" hidden>
+    <section class="group-form-dialog" role="dialog" aria-modal="true" aria-labelledby="group-form-title">
+      <h2 id="group-form-title">添加分组</h2>
+      <form id="group-form">
+        <label>分组名称
+          <input id="group-name" type="text" autocomplete="off" required placeholder="例如 work 或 home">
+        </label>
+        <div class="group-form-actions">
+          <button class="primary" type="submit">保存</button>
+          <button id="cancel-group-form" class="ghost" type="button">取消</button>
+          <button id="delete-group" class="danger" type="button" hidden>删除分组</button>
         </div>
       </form>
     </section>

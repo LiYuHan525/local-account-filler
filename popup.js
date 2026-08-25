@@ -2,12 +2,14 @@ import {
   AccountConflictError,
   addAccount,
   deleteAccount,
+  loadAccountGroups,
   loadAccountData,
   markAccountFilled,
   sortAccountsByLastFilled,
   updateAccount
 } from "./shared/storage.js";
 import { showConfirm } from "./shared/dialog.js";
+import { defaultGroupForAccounts, groupLabel } from "./shared/grouping.js";
 import {
   accountDisplayName,
   clearElement,
@@ -39,6 +41,7 @@ const elements = {
   formSiteName: document.querySelector("#form-site-name"),
   formSiteUrl: document.querySelector("#form-site-url"),
   formName: document.querySelector("#form-name"),
+  formGroup: document.querySelector("#form-group"),
   formAuthType: document.querySelector("#form-auth-type"),
   authTypeButtons: document.querySelectorAll("[data-auth-type]"),
   formUsername: document.querySelector("#form-username"),
@@ -60,7 +63,10 @@ let currentOrigin = "";
 let currentSiteName = "";
 let currentSiteUrl = "";
 let currentPageUrl = "";
+let currentData = { version: 1, sites: {} };
+let availableGroups = [""];
 let editing = null;
+let groupTouched = false;
 let toastTimer = null;
 
 function resetPasswordVisibility() {
@@ -119,13 +125,27 @@ function createButton(text, className, onClick) {
   return button;
 }
 
+function renderGroupOptions() {
+  const selected = elements.formGroup.value;
+  clearElement(elements.formGroup);
+  for (const group of availableGroups) {
+    const option = document.createElement("option");
+    option.value = group;
+    option.textContent = groupLabel(group);
+    elements.formGroup.append(option);
+  }
+  if (availableGroups.includes(selected)) elements.formGroup.value = selected;
+}
+
 function showForm(account = null, origin = currentOrigin, siteName = currentSiteName, siteUrl = currentSiteUrl) {
   editing = account ? { origin, identity: account.authType === "token" ? `token:${account.token}` : `password:${account.username}`, account } : null;
+  groupTouched = false;
   elements.formTitle.textContent = account ? "编辑账号" : "添加账号";
   elements.formOrigin.value = origin;
   elements.formSiteName.value = siteName || (origin === currentOrigin ? activeTab?.title?.trim() : "") || "";
   elements.formSiteUrl.value = siteUrl || (origin === currentOrigin ? currentPageUrl : "");
   elements.formName.value = account?.name || "";
+  elements.formGroup.value = account?.group ?? defaultGroupForAccounts(currentData.sites[origin]?.accounts || []);
   setAuthType(account?.authType || "password");
   elements.formUsername.value = account?.username || "";
   elements.formPassword.value = account?.password || "";
@@ -213,7 +233,7 @@ function renderCard(origin, site, account, showSite) {
   name.textContent = accountDisplayName(account);
   const username = document.createElement("p");
   username.className = "account-username";
-  username.textContent = account.authType === "token" ? "Token 登录" : account.username;
+  username.textContent = `${groupLabel(account.group)} · ${account.authType === "token" ? "Token 登录" : account.username}`;
   const siteLabel = document.createElement("p");
   siteLabel.className = "account-site";
   siteLabel.textContent = site.name ? `${site.name} · ${origin}` : origin;
@@ -230,17 +250,23 @@ function renderCard(origin, site, account, showSite) {
 
 async function renderAccounts() {
   clearElement(elements.list);
-  const data = await loadAccountData();
-  const site = currentOrigin ? data.sites[currentOrigin] : null;
+  currentData = await loadAccountData();
+  availableGroups = await loadAccountGroups(currentData);
+  renderGroupOptions();
+  const site = currentOrigin ? currentData.sites[currentOrigin] : null;
   currentSiteName = site?.name || "";
   currentSiteUrl = site?.url || "";
   const query = elements.search.value.trim().toLocaleLowerCase();
   const results = [];
 
   if (query) {
-    for (const [origin, candidateSite] of Object.entries(data.sites).sort(([left], [right]) => left.localeCompare(right))) {
+    for (const [origin, candidateSite] of Object.entries(currentData.sites).sort(([left], [right]) => left.localeCompare(right))) {
       for (const account of sortAccountsByLastFilled(candidateSite.accounts)) {
-        if (account.name.toLocaleLowerCase().includes(query) || (account.username || "").toLocaleLowerCase().includes(query)) {
+        if (
+          account.name.toLocaleLowerCase().includes(query) ||
+          account.group.toLocaleLowerCase().includes(query) ||
+          (account.username || "").toLocaleLowerCase().includes(query)
+        ) {
           results.push({ origin, site: candidateSite, account });
         }
       }
@@ -259,25 +285,7 @@ async function renderAccounts() {
   results.forEach(({ origin, site: resultSite, account }) => {
     elements.list.append(renderCard(origin, resultSite, account, Boolean(query)));
   });
-  await syncInlineFill(site);
   return site;
-}
-
-async function syncInlineFill(site) {
-  if (!currentOrigin) return;
-  const accounts = sortAccountsByLastFilled(site?.accounts || []).map((account) => ({
-    authType: account.authType,
-    name: account.name,
-    username: account.username,
-    password: account.password,
-    token: account.token,
-    identity: account.authType === "token" ? `token:${account.token}` : `password:${account.username}`
-  }));
-  try {
-    await callPage({ type: "configureInlineFill", origin: currentOrigin, accounts });
-  } catch {
-    // 页面内按钮是增强功能，不影响弹窗内的账号管理。
-  }
 }
 
 async function autoFillFirstAccount(site) {
@@ -291,7 +299,8 @@ async function autoFillFirstAccount(site) {
         authType: account.authType,
         username: account.username,
         password: account.password,
-        token: account.token
+        token: account.token,
+        preserveExisting: true
       });
     } catch {
       return;
@@ -299,6 +308,9 @@ async function autoFillFirstAccount(site) {
     if (!response?.ok) {
       unavailableAuthTypes.add(account.authType);
       continue;
+    }
+    if (response.changed === false) {
+      return;
     }
     try {
       await markAccountFilled(
@@ -323,7 +335,11 @@ async function saveForm(event) {
     const origin = normalizeOriginInput(elements.formOrigin.value);
     const siteName = elements.formSiteName.value.trim();
     const siteUrl = normalizeSiteUrlInput(elements.formSiteUrl.value, origin);
-    const account = { authType: elements.formAuthType.value, name: elements.formName.value.trim() };
+    const account = {
+      authType: elements.formAuthType.value,
+      group: elements.formGroup.value.trim(),
+      name: elements.formName.value.trim()
+    };
     if (account.authType === "token") {
       account.token = elements.formToken.value;
       if (!account.token) throw new Error("Token 不能为空");
@@ -420,6 +436,19 @@ async function init() {
 
 elements.add.addEventListener("click", () => showForm());
 elements.search.addEventListener("input", () => renderAccounts());
+elements.formGroup.addEventListener("change", () => {
+  groupTouched = true;
+});
+elements.formOrigin.addEventListener("input", () => {
+  if (editing || groupTouched) return;
+  try {
+    const origin = normalizeOriginInput(elements.formOrigin.value);
+    const accounts = currentData.sites[origin]?.accounts;
+    if (accounts?.length) elements.formGroup.value = defaultGroupForAccounts(accounts);
+  } catch {
+    // origin 尚未输入完整时保持当前分组。
+  }
+});
 elements.cancel.addEventListener("click", hideForm);
 elements.back.addEventListener("click", hideForm);
 elements.togglePassword.addEventListener("click", () => {

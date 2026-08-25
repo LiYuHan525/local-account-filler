@@ -1,13 +1,17 @@
 {
   "manifest_version": 3,
   "name": "本地账号填充器",
-  "version": "1.1.0",
-  "description": "仅在本机保存并按需填充网站账号密码。",
+  "version": "1.2.0",
+  "description": "在本机保存和填充网站账号，并支持 WebDAV 加密同步。",
   "permissions": [
     "storage",
     "activeTab",
     "scripting",
     "downloads"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
   ],
   "action": {
     "default_title": "本地账号填充器",
@@ -17,10 +21,6 @@
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
-  },
-  "background": {
-    "service_worker": "service-worker.js",
-    "type": "module"
   },
   "options_page": "options.html",
   "icons": {

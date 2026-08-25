@@ -7,18 +7,21 @@
       "accounts": [
         {
           "authType": "password",
+          "group": "work",
           "name": "账号一",
           "username": "user1@example.com",
           "password": "password1"
         },
         {
           "authType": "password",
+          "group": "home",
           "name": "账号二",
           "username": "user2@example.com",
           "password": "password2"
         },
         {
           "authType": "token",
+          "group": "work",
           "name": "Kubernetes Token",
           "token": "example-token"
         }

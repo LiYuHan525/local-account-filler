@@ -1,6 +1,6 @@
 const DANGEROUS_KEYS = new Set(["__proto__", "prototype", "constructor"]);
-const PASSWORD_ACCOUNT_KEYS = new Set(["authType", "name", "username", "password", "lastFilledAt"]);
-const TOKEN_ACCOUNT_KEYS = new Set(["authType", "name", "token", "lastFilledAt"]);
+const PASSWORD_ACCOUNT_KEYS = new Set(["authType", "group", "name", "username", "password", "lastFilledAt"]);
+const TOKEN_ACCOUNT_KEYS = new Set(["authType", "group", "name", "token", "lastFilledAt"]);
 const SITE_KEYS = new Set(["name", "url", "accounts"]);
 
 function isPlainObject(value) {
@@ -69,8 +69,8 @@ export function validateAccount(account, path = "账号") {
     }
   }
   const requiredKeys = authType === "token"
-    ? ["authType", "name", "token"]
-    : ["authType", "name", "username", "password"];
+    ? ["authType", "group", "name", "token"]
+    : ["authType", "group", "name", "username", "password"];
   for (const key of requiredKeys) {
     if (!Object.prototype.hasOwnProperty.call(account, key)) {
       throw new Error(`${path}.${key}：缺少必填字段`);
@@ -78,6 +78,9 @@ export function validateAccount(account, path = "账号") {
   }
   if (typeof account.name !== "string") {
     throw new Error(`${path}.name：必须是字符串`);
+  }
+  if (typeof account.group !== "string") {
+    throw new Error(`${path}.group：必须是字符串`);
   }
   if (authType === "password") {
     if (typeof account.username !== "string" || !account.username.trim()) {
@@ -121,12 +124,26 @@ export function normalizeAccountDataShape(data) {
     if (Array.isArray(sites[origin]?.accounts)) {
       let accountsChanged = false;
       const accounts = sites[origin].accounts.map((account) => {
-        if (isPlainObject(account) && !Object.prototype.hasOwnProperty.call(account, "authType")) {
+        if (!isPlainObject(account)) return account;
+        let normalizedAccount = account;
+        if (!Object.prototype.hasOwnProperty.call(account, "authType")) {
+          normalizedAccount = { authType: "password", ...normalizedAccount };
           changed = true;
           accountsChanged = true;
-          return { authType: "password", ...account };
         }
-        return account;
+        if (!Object.prototype.hasOwnProperty.call(account, "group")) {
+          normalizedAccount = { group: "", ...normalizedAccount };
+          changed = true;
+          accountsChanged = true;
+        } else if (typeof account.group === "string") {
+          const group = account.group.trim() === "未分组" ? "" : account.group.trim();
+          if (account.group !== group) {
+            normalizedAccount = { ...normalizedAccount, group };
+            changed = true;
+            accountsChanged = true;
+          }
+        }
+        return normalizedAccount;
       });
       if (accountsChanged) {
         sites[origin] = { ...sites[origin], accounts };

@@ -65,10 +65,19 @@ export function errorMessage(error, fallback = "操作失败") {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
+const statusTimers = new WeakMap();
+
 export function setStatus(element, message, type = "info") {
+  clearTimeout(statusTimers.get(element));
   element.textContent = message;
-  element.className = `status ${type}`;
+  element.className = `toast ${type}`;
   element.hidden = !message;
+  if (message) {
+    statusTimers.set(element, setTimeout(() => {
+      element.hidden = true;
+      statusTimers.delete(element);
+    }, 3000));
+  }
 }
 
 export function clearElement(element) {

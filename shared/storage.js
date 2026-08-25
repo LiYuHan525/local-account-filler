@@ -6,6 +6,7 @@ import {
 } from "./validator.js";
 
 const STORAGE_KEY = "accountData";
+const GROUPS_KEY = "accountGroups";
 
 export class AccountConflictError extends Error {
   constructor(message = "相同网站和用户名的账号已存在") {
@@ -22,8 +23,36 @@ function copy(value) {
   return structuredClone(value);
 }
 
+function cleanGroupName(group, allowEmpty = true) {
+  if (typeof group !== "string") throw new Error("分组名称必须是字符串");
+  const cleaned = group.trim();
+  if (!cleaned || cleaned === "未分组") {
+    if (allowEmpty) return "";
+    throw new Error("分组名称不能为空或“未分组”");
+  }
+  return cleaned;
+}
+
+async function saveGroupCatalog(groups) {
+  const namedGroups = [...new Set(groups.map((group) => cleanGroupName(group)).filter(Boolean))]
+    .sort((left, right) => left.localeCompare(right, "zh-CN"));
+  await chrome.storage.local.set({ [GROUPS_KEY]: namedGroups });
+}
+
+async function rememberGroup(group) {
+  if (!group) return;
+  const groups = await loadAccountGroups();
+  if (groups.includes(group)) return;
+  await saveGroupCatalog([...groups, group]);
+}
+
 function cleanAccount(account) {
-  const cleaned = { authType: account.authType, name: typeof account.name === "string" ? account.name.trim() : account.name };
+  const group = typeof account.group === "string" ? account.group.trim() : account.group;
+  const cleaned = {
+    authType: account.authType,
+    group: group === "未分组" ? "" : group,
+    name: typeof account.name === "string" ? account.name.trim() : account.name
+  };
   if (account.authType === "token") cleaned.token = account.token;
   else {
     cleaned.username = typeof account.username === "string" ? account.username.trim() : account.username;
@@ -94,6 +123,7 @@ export async function addAccount(origin, siteName, siteUrl, account) {
     accounts: [...accounts, cleaned]
   };
   await saveAccountData(data);
+  await rememberGroup(cleaned.group);
   return cleaned;
 }
 
@@ -140,6 +170,7 @@ export async function updateAccount(oldOrigin, oldIdentity, newOrigin, siteName,
   }
   data.sites[canonicalOrigin].accounts.push(cleaned);
   await saveAccountData(data);
+  await rememberGroup(cleaned.group);
   return cleaned;
 }
 
@@ -178,6 +209,94 @@ export async function deleteSite(origin) {
   }
 }
 
+export async function loadAccountGroups(data = null) {
+  const stored = await chrome.storage.local.get(GROUPS_KEY);
+  const groups = new Set([""]);
+  if (Array.isArray(stored[GROUPS_KEY])) {
+    for (const group of stored[GROUPS_KEY]) {
+      try {
+        const cleaned = cleanGroupName(group);
+        if (cleaned) groups.add(cleaned);
+      } catch {
+        // 忽略损坏的分组目录项，账号数据中的分组仍会被保留。
+      }
+    }
+  }
+  if (data) {
+    for (const site of Object.values(data.sites)) {
+      for (const account of site.accounts) groups.add(account.group);
+    }
+  }
+  return [...groups].sort((left, right) => {
+    if (!left) return -1;
+    if (!right) return 1;
+    return left.localeCompare(right, "zh-CN");
+  });
+}
+
+export async function createAccountGroup(name) {
+  const group = cleanGroupName(name, false);
+  const groups = await loadAccountGroups();
+  if (groups.some((item) => item.toLocaleLowerCase() === group.toLocaleLowerCase())) {
+    throw new Error("同名分组已存在");
+  }
+  await saveGroupCatalog([...groups, group]);
+  return group;
+}
+
+export async function renameAccountGroup(oldName, newName) {
+  const oldGroup = cleanGroupName(oldName, false);
+  const newGroup = cleanGroupName(newName, false);
+  const data = await loadAccountData();
+  const groups = await loadAccountGroups(data);
+  if (!groups.includes(oldGroup)) throw new Error("要编辑的分组已不存在");
+  if (
+    oldGroup.toLocaleLowerCase() !== newGroup.toLocaleLowerCase() &&
+    groups.some((item) => item.toLocaleLowerCase() === newGroup.toLocaleLowerCase())
+  ) {
+    throw new Error("同名分组已存在");
+  }
+  for (const site of Object.values(data.sites)) {
+    for (const account of site.accounts) {
+      if (account.group === oldGroup) account.group = newGroup;
+    }
+  }
+  await saveAccountData(data);
+  await saveGroupCatalog(groups.map((group) => group === oldGroup ? newGroup : group));
+  return newGroup;
+}
+
+export async function deleteAccountGroup(groupName) {
+  const group = cleanGroupName(groupName, false);
+  const data = await loadAccountData();
+  const groups = await loadAccountGroups(data);
+  if (!groups.includes(group)) throw new Error("要删除的分组已不存在");
+  for (const site of Object.values(data.sites)) {
+    for (const account of site.accounts) {
+      if (account.group === group) account.group = "";
+    }
+  }
+  await saveAccountData(data);
+  await saveGroupCatalog(groups.filter((item) => item !== group));
+}
+
+export async function moveSiteGroup(origin, fromGroup, toGroup) {
+  validateOrigin(origin);
+  const source = cleanGroupName(fromGroup);
+  const target = cleanGroupName(toGroup);
+  if (source === target) return;
+  const data = await loadAccountData();
+  const site = data.sites[origin];
+  if (!site) throw new Error("要移动的网站已不存在");
+  const accounts = site.accounts.filter((account) => account.group === source);
+  if (accounts.length === 0) throw new Error("该网站在当前分组中已没有账号");
+  accounts.forEach((account) => {
+    account.group = target;
+  });
+  await saveAccountData(data);
+  await rememberGroup(target);
+}
+
 export async function markAccountFilled(origin, identity, filledAt = Date.now()) {
   validateOrigin(origin);
   if (!Number.isSafeInteger(filledAt) || filledAt < 0) {
@@ -193,7 +312,7 @@ export async function markAccountFilled(origin, identity, filledAt = Date.now())
 }
 
 export async function clearAccountData() {
-  await chrome.storage.local.remove(STORAGE_KEY);
+  await chrome.storage.local.remove([STORAGE_KEY, GROUPS_KEY]);
 }
 
 export function getStatistics(data) {
